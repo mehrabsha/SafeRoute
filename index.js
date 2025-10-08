@@ -31,10 +31,14 @@ async function main() {
       ethers.isAddress(input) ? true : 'Please enter a valid Ethereum address',
   })
 
-  // Set up provider (using public RPC for demo)
-  const provider = new ethers.JsonRpcProvider(
-    'https://ethereum-rpc.publicnode.com'
-  )
+  // Set up provider with fallback RPCs
+  const providers = [
+    new ethers.JsonRpcProvider('https://ethereum-rpc.publicnode.com'),
+    new ethers.JsonRpcProvider('https://eth.llamarpc.com'),
+    new ethers.JsonRpcProvider('https://rpc.mevblocker.io'),
+    new ethers.JsonRpcProvider('https://0xrpc.io/eth'),
+  ]
+  const provider = new ethers.FallbackProvider(providers)
 
   // Generate wallets
   const wallets = []
