@@ -76,12 +76,27 @@ async function main() {
   // Estimate fees
   try {
     const feeData = await provider.getFeeData()
+    console.log(
+      `FeeData at estimation: gasPrice=${feeData.gasPrice}, maxFeePerGas=${feeData.maxFeePerGas}, maxPriorityFeePerGas=${feeData.maxPriorityFeePerGas}`
+    )
     const gasLimit = 21000n // Standard transfer
-    const feePerTx = feeData.gasPrice * gasLimit
+    let feePerTx
+    if (feeData.maxFeePerGas) {
+      // EIP-1559
+      feePerTx =
+        (feeData.maxFeePerGas + (feeData.maxPriorityFeePerGas || 0n)) * gasLimit
+    } else {
+      // Legacy
+      feePerTx = feeData.gasPrice * gasLimit
+    }
+    // Add 20% buffer for gas price fluctuations
+    feePerTx = (feePerTx * 120n) / 100n
     const totalFee = feePerTx * BigInt(count)
 
     console.log(
-      `Estimated fee per transaction: ${ethers.formatEther(feePerTx)} ETH`
+      `Estimated fee per transaction (with buffer): ${ethers.formatEther(
+        feePerTx
+      )} ETH`
     )
     console.log(
       `Total estimated fees for ${count} transactions: ${ethers.formatEther(
@@ -135,7 +150,16 @@ async function main() {
       // Calculate amount to send (all balance minus estimated fee)
       const feeData = await provider.getFeeData()
       const gasLimit = 21000n
-      const estimatedFee = feeData.gasPrice * gasLimit
+      let estimatedFee
+      if (feeData.maxFeePerGas) {
+        estimatedFee =
+          (feeData.maxFeePerGas + (feeData.maxPriorityFeePerGas || 0n)) *
+          gasLimit
+      } else {
+        estimatedFee = feeData.gasPrice * gasLimit
+      }
+      // Add 20% buffer
+      estimatedFee = (estimatedFee * 120n) / 100n
       const sendAmount = currentBalance - estimatedFee
 
       if (sendAmount <= 0n) {
@@ -148,11 +172,20 @@ async function main() {
         } to Wallet ${i + 2}...`
       )
 
-      const tx = await currentWallet.sendTransaction({
+      const txOptions = {
         to: nextWallet.address,
         value: sendAmount,
         gasLimit: gasLimit,
-      })
+      }
+      if (feeData.maxFeePerGas) {
+        txOptions.maxFeePerGas = feeData.maxFeePerGas
+        txOptions.maxPriorityFeePerGas =
+          feeData.maxPriorityFeePerGas || 1000000000n // 1 gwei default
+      } else {
+        txOptions.gasPrice = feeData.gasPrice
+      }
+
+      const tx = await currentWallet.sendTransaction(txOptions)
 
       console.log(`Transaction hash: ${tx.hash}`)
       await tx.wait()
@@ -170,9 +203,25 @@ async function main() {
   // Final transfer to destination
   try {
     const feeData = await provider.getFeeData()
+    console.log(
+      `FeeData at final transfer: gasPrice=${feeData.gasPrice}, maxFeePerGas=${feeData.maxFeePerGas}, maxPriorityFeePerGas=${feeData.maxPriorityFeePerGas}`
+    )
     const gasLimit = 21000n
-    const estimatedFee = feeData.gasPrice * gasLimit
+    let estimatedFee
+    if (feeData.maxFeePerGas) {
+      estimatedFee =
+        (feeData.maxFeePerGas + (feeData.maxPriorityFeePerGas || 0n)) * gasLimit
+    } else {
+      estimatedFee = feeData.gasPrice * gasLimit
+    }
+    // Add 20% buffer
+    estimatedFee = (estimatedFee * 120n) / 100n
+    console.log(
+      `Estimated fee (with buffer): ${ethers.formatEther(estimatedFee)} ETH`
+    )
+    console.log(`Current balance: ${ethers.formatEther(currentBalance)} ETH`)
     const sendAmount = currentBalance - estimatedFee
+    console.log(`Calculated send amount: ${ethers.formatEther(sendAmount)} ETH`)
 
     if (sendAmount <= 0n) {
       throw new Error('Insufficient balance for final transaction')
@@ -182,14 +231,28 @@ async function main() {
       `Sending ${ethers.formatEther(sendAmount)} ETH to destination wallet...`
     )
 
-    const tx = await currentWallet.sendTransaction({
+    const txOptions = {
       to: dest,
       value: sendAmount,
       gasLimit: gasLimit,
-    })
+    }
+    if (feeData.maxFeePerGas) {
+      txOptions.maxFeePerGas = feeData.maxFeePerGas
+      txOptions.maxPriorityFeePerGas =
+        feeData.maxPriorityFeePerGas || 1000000000n // 1 gwei default
+    } else {
+      txOptions.gasPrice = feeData.gasPrice
+    }
+
+    const tx = await currentWallet.sendTransaction(txOptions)
 
     console.log(`Final transaction hash: ${tx.hash}`)
-    await tx.wait()
+    const receipt = await tx.wait()
+    console.log(
+      `Actual gas used: ${receipt.gasUsed}, effective gas price: ${
+        receipt.gasPrice ? ethers.formatEther(receipt.gasPrice) : 'N/A'
+      } ETH per gas`
+    )
     console.log('✅ All transfers completed successfully!\n')
     console.log('🎉 SafeRoute transfer chain finished.')
   } catch (error) {
