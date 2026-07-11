@@ -263,4 +263,114 @@ async function main() {
   }
 }
 
-main().catch(console.error)
+async function sweep() {
+  console.log('SafeRoute - Sweep Wallet Balance\n')
+
+  // Network selection (hardcoded to Ethereum)
+  console.log('Network: Ethereum (Mainnet)\n')
+
+  // Ask for the source wallet private key
+  const { privateKey } = await inquirer.prompt({
+    type: 'input',
+    name: 'privateKey',
+    message: 'Enter source wallet private key:',
+    validate: (input) => {
+      try {
+        new ethers.Wallet(input.trim())
+        return true
+      } catch {
+        return 'Please enter a valid private key'
+      }
+    },
+  })
+
+  // Ask for destination wallet
+  const { dest } = await inquirer.prompt({
+    type: 'input',
+    name: 'dest',
+    message: 'Enter destination wallet address:',
+    validate: (input) =>
+      ethers.isAddress(input) ? true : 'Please enter a valid Ethereum address',
+  })
+
+  // Set up provider with fallback RPCs
+  const providers = [
+    new ethers.JsonRpcProvider('https://eth.rpc.blxrbdn.com'),
+    new ethers.JsonRpcProvider('https://ethereum-rpc.publicnode.com'),
+    new ethers.JsonRpcProvider('https://eth.blockrazor.xyz'),
+  ]
+  const provider = new ethers.FallbackProvider(providers)
+
+  const wallet = new ethers.Wallet(privateKey.trim(), provider)
+  console.log(`\nSource wallet address: ${wallet.address}`)
+
+  try {
+    // Get current balance
+    const currentBalance = await provider.getBalance(wallet.address)
+    console.log(`Current balance: ${ethers.formatEther(currentBalance)} ETH`)
+
+    // Estimate fee (same logic as the main action's final transfer)
+    const feeData = await provider.getFeeData()
+    console.log(
+      `FeeData at sweep: gasPrice=${feeData.gasPrice}, maxFeePerGas=${feeData.maxFeePerGas}, maxPriorityFeePerGas=${feeData.maxPriorityFeePerGas}`,
+    )
+    const gasLimit = 21000n
+    let estimatedFee
+    if (feeData.maxFeePerGas) {
+      estimatedFee =
+        (feeData.maxFeePerGas + (feeData.maxPriorityFeePerGas || 0n)) * gasLimit
+    } else {
+      estimatedFee = feeData.gasPrice * gasLimit
+    }
+    // Add 20% buffer
+    estimatedFee = (estimatedFee * 120n) / 100n
+    console.log(
+      `Estimated fee (with buffer): ${ethers.formatEther(estimatedFee)} ETH`,
+    )
+
+    const sendAmount = currentBalance - estimatedFee
+    console.log(`Calculated send amount: ${ethers.formatEther(sendAmount)} ETH`)
+
+    if (sendAmount <= 0n) {
+      throw new Error('Insufficient balance for transaction')
+    }
+
+    console.log(
+      `Sending ${ethers.formatEther(sendAmount)} ETH to destination wallet...`,
+    )
+
+    const txOptions = {
+      to: dest,
+      value: sendAmount,
+      gasLimit: gasLimit,
+    }
+    if (feeData.maxFeePerGas) {
+      txOptions.maxFeePerGas = feeData.maxFeePerGas
+      txOptions.maxPriorityFeePerGas =
+        feeData.maxPriorityFeePerGas || 1000000000n // 1 gwei default
+    } else {
+      txOptions.gasPrice = feeData.gasPrice
+    }
+
+    const tx = await wallet.sendTransaction(txOptions)
+
+    console.log(`Transaction hash: ${tx.hash}`)
+    const receipt = await tx.wait()
+    console.log(
+      `Actual gas used: ${receipt.gasUsed}, effective gas price: ${
+        receipt.gasPrice ? ethers.formatEther(receipt.gasPrice) : 'N/A'
+      } ETH per gas`,
+    )
+    console.log('✅ Sweep completed successfully!\n')
+    console.log('🎉 SafeRoute sweep finished.')
+  } catch (error) {
+    console.error(`Error in sweep: ${error.message}`)
+  }
+}
+
+const command = process.argv[2]
+if (command === 'sweep') {
+  sweep().catch(console.error)
+} else {
+  main().catch(console.error)
+}
