@@ -33,10 +33,9 @@ async function main() {
 
   // Set up provider with fallback RPCs
   const providers = [
+    new ethers.JsonRpcProvider('https://eth.rpc.blxrbdn.com'),
     new ethers.JsonRpcProvider('https://ethereum-rpc.publicnode.com'),
-    new ethers.JsonRpcProvider('https://eth.llamarpc.com'),
-    new ethers.JsonRpcProvider('https://rpc.mevblocker.io'),
-    new ethers.JsonRpcProvider('https://0xrpc.io/eth'),
+    new ethers.JsonRpcProvider('https://eth.blockrazor.xyz'),
   ]
   const provider = new ethers.FallbackProvider(providers)
 
@@ -53,13 +52,13 @@ async function main() {
       if (balance > 0n) {
         console.log(
           `Wallet ${i + 1} had initial balance: ${ethers.formatEther(
-            balance
-          )} ETH`
+            balance,
+          )} ETH`,
         )
       }
     } catch (error) {
       console.log(
-        `Error checking balance for wallet ${i + 1}: ${error.message}`
+        `Error checking balance for wallet ${i + 1}: ${error.message}`,
       )
     }
   }
@@ -81,7 +80,7 @@ async function main() {
   try {
     const feeData = await provider.getFeeData()
     console.log(
-      `FeeData at estimation: gasPrice=${feeData.gasPrice}, maxFeePerGas=${feeData.maxFeePerGas}, maxPriorityFeePerGas=${feeData.maxPriorityFeePerGas}`
+      `FeeData at estimation: gasPrice=${feeData.gasPrice}, maxFeePerGas=${feeData.maxFeePerGas}, maxPriorityFeePerGas=${feeData.maxPriorityFeePerGas}`,
     )
     const gasLimit = 21000n // Standard transfer
     let feePerTx
@@ -99,13 +98,13 @@ async function main() {
 
     console.log(
       `Estimated fee per transaction (with buffer): ${ethers.formatEther(
-        feePerTx
-      )} ETH`
+        feePerTx,
+      )} ETH`,
     )
     console.log(
       `Total estimated fees for ${count} transactions: ${ethers.formatEther(
-        totalFee
-      )} ETH\n`
+        totalFee,
+      )} ETH\n`,
     )
   } catch (error) {
     console.log('Error estimating fees:', error.message)
@@ -173,7 +172,7 @@ async function main() {
       console.log(
         `Sending ${ethers.formatEther(sendAmount)} ETH from Wallet ${
           i + 1
-        } to Wallet ${i + 2}...`
+        } to Wallet ${i + 2}...`,
       )
 
       const txOptions = {
@@ -208,7 +207,7 @@ async function main() {
   try {
     const feeData = await provider.getFeeData()
     console.log(
-      `FeeData at final transfer: gasPrice=${feeData.gasPrice}, maxFeePerGas=${feeData.maxFeePerGas}, maxPriorityFeePerGas=${feeData.maxPriorityFeePerGas}`
+      `FeeData at final transfer: gasPrice=${feeData.gasPrice}, maxFeePerGas=${feeData.maxFeePerGas}, maxPriorityFeePerGas=${feeData.maxPriorityFeePerGas}`,
     )
     const gasLimit = 21000n
     let estimatedFee
@@ -221,7 +220,7 @@ async function main() {
     // Add 20% buffer
     estimatedFee = (estimatedFee * 120n) / 100n
     console.log(
-      `Estimated fee (with buffer): ${ethers.formatEther(estimatedFee)} ETH`
+      `Estimated fee (with buffer): ${ethers.formatEther(estimatedFee)} ETH`,
     )
     console.log(`Current balance: ${ethers.formatEther(currentBalance)} ETH`)
     const sendAmount = currentBalance - estimatedFee
@@ -232,7 +231,7 @@ async function main() {
     }
 
     console.log(
-      `Sending ${ethers.formatEther(sendAmount)} ETH to destination wallet...`
+      `Sending ${ethers.formatEther(sendAmount)} ETH to destination wallet...`,
     )
 
     const txOptions = {
@@ -255,7 +254,7 @@ async function main() {
     console.log(
       `Actual gas used: ${receipt.gasUsed}, effective gas price: ${
         receipt.gasPrice ? ethers.formatEther(receipt.gasPrice) : 'N/A'
-      } ETH per gas`
+      } ETH per gas`,
     )
     console.log('✅ All transfers completed successfully!\n')
     console.log('🎉 SafeRoute transfer chain finished.')
